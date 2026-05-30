@@ -782,11 +782,78 @@ async def test_sandbox_program_ref_uses_config_module(
     assert captured["fn_ref"] == f"{__name__}:program_fn"
 
 
-def test_taskset_get_eval_dataset_uses_eval_split() -> None:
+def test_taskset_get_eval_dataset_uses_eval_tasks() -> None:
     taskset = make_taskset()
 
     assert taskset.get_dataset()[0]["answer"] == "ok"
     assert taskset.get_eval_dataset()[0]["answer"] == "eval ok"
+
+
+def test_taskset_load_tasks_dispatches_to_train_and_eval_tasks() -> None:
+    class SplitTaskset(Taskset):
+        def train_tasks(self) -> vf.Tasks:
+            return [{"prompt": [], "answer": "train"}]
+
+        def eval_tasks(self) -> vf.Tasks:
+            return [{"prompt": [], "answer": "eval"}]
+
+    taskset = SplitTaskset()
+
+    assert taskset.load_tasks(split="train")[0]["answer"] == "train"
+    assert taskset.load_tasks(split="eval")[0]["answer"] == "eval"
+
+
+def test_taskset_get_eval_dataset_returns_empty_dataset_for_empty_eval_tasks() -> None:
+    class TrainOnlyTaskset(Taskset):
+        def train_tasks(self) -> vf.Tasks:
+            return [{"prompt": [], "answer": "train"}]
+
+    taskset = TrainOnlyTaskset()
+
+    assert taskset.get_dataset()[0]["answer"] == "train"
+    assert len(taskset.get_eval_dataset()) == 0
+
+
+def test_empty_eval_tasks_use_environment_train_fallback(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class EmptyEvalTaskset(Taskset):
+        def train_tasks(self) -> vf.Tasks:
+            return [{"prompt": [], "answer": "train"}]
+
+    env = Env(taskset=EmptyEvalTaskset())
+
+    assert len(env.taskset.get_eval_dataset()) == 0
+    eval_rows = env.get_eval_dataset()
+    captured = capsys.readouterr()
+
+    assert eval_rows[0]["answer"] == "train"
+    assert "eval_dataset is not set, falling back to train dataset" in captured.err
+
+
+def test_empty_train_tasks_use_environment_eval_only_dataset() -> None:
+    class EmptyTrainTaskset(Taskset):
+        def eval_tasks(self) -> vf.Tasks:
+            return [{"prompt": [], "answer": "eval"}]
+
+    env = Env(taskset=EmptyTrainTaskset())
+
+    assert env.get_eval_dataset()[0]["answer"] == "eval"
+    with pytest.raises(ValueError, match="dataset is not set"):
+        env.get_dataset()
+
+
+def test_empty_train_and_eval_tasks_match_environment_missing_dataset_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    env = Env(taskset=Taskset())
+
+    with pytest.raises(ValueError, match="dataset is not set"):
+        env.get_dataset()
+    with pytest.raises(ValueError, match="dataset is not set"):
+        env.get_eval_dataset()
+    captured = capsys.readouterr()
+    assert "eval_dataset is not set, falling back to train dataset" in captured.err
 
 
 def test_env_passes_taskset_eval_dataset_to_environment() -> None:
