@@ -4,6 +4,7 @@ from pathlib import PurePosixPath
 import shlex
 
 from harnesses.mini_swe_agent import (
+    MINI_SWE_AGENT_DEFAULT_PACKAGE,
     build_mini_swe_agent_install_script as build_packaged_mini_swe_agent_install_script,
 )
 
@@ -16,8 +17,7 @@ MINI_SWE_AGENT_CLI_VERSION = "2.2.8"
 MINI_SWE_AGENT_CLI_SHA256 = (
     "694df4de1337e665e3cd82e99f93374f573bf52b8e7c362ac5d8045ad9f7c37c"
 )
-DEFAULT_PACKAGE_VERSION = MINI_SWE_AGENT_CLI_VERSION
-DEFAULT_PACKAGE_SHA256 = MINI_SWE_AGENT_CLI_SHA256
+DEFAULT_PACKAGE = MINI_SWE_AGENT_DEFAULT_PACKAGE
 DEFAULT_INSTRUCTION_PATH = "/mini-swe-agent/prompt.txt"
 DEFAULT_SYSTEM_PROMPT_PATH = "/mini-swe-agent/system.txt"
 DEFAULT_LOG_DIR = "/logs/agent"
@@ -30,13 +30,13 @@ DEFAULT_ENVIRONMENT_TIMEOUT = 120
 
 
 def build_mini_swe_agent_install_script(
-    package_version: str = DEFAULT_PACKAGE_VERSION,
-    package_sha256: str = DEFAULT_PACKAGE_SHA256,
+    package: str = DEFAULT_PACKAGE,
+    package_sha256: str | None = None,
     prefix_dir: str = DEFAULT_PREFIX_DIR,
 ) -> str:
     """Build the shell script that installs mini-SWE-agent."""
     return build_packaged_mini_swe_agent_install_script(
-        package_version=package_version,
+        package=package,
         package_sha256=package_sha256,
         prefix_dir=prefix_dir,
     )
@@ -136,8 +136,8 @@ def mini_swe_agent_harness(
     system_prompt_path: str = DEFAULT_SYSTEM_PROMPT_PATH,
     log_path: str = DEFAULT_LOG_PATH,
     trajectory_path: str = DEFAULT_TRAJECTORY_PATH,
-    package_version: str = DEFAULT_PACKAGE_VERSION,
-    package_sha256: str = DEFAULT_PACKAGE_SHA256,
+    package: str = DEFAULT_PACKAGE,
+    package_sha256: str | None = None,
     config_spec: str = DEFAULT_CONFIG_SPEC,
     model_class: str = DEFAULT_MODEL_CLASS,
     environment_timeout: int = DEFAULT_ENVIRONMENT_TIMEOUT,
@@ -156,7 +156,7 @@ def mini_swe_agent_harness(
     # into mini's agent.system_template at runtime.
     return Harness(
         install_script=build_mini_swe_agent_install_script(
-            package_version=package_version,
+            package=package,
             package_sha256=package_sha256,
         ),
         run_command=build_mini_swe_agent_run_command(

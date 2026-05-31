@@ -75,9 +75,57 @@ def test_mini_swe_agent_builds_sandbox_program():
     assert "OPENAI_MODEL" in cast(dict[str, object], program["env"])
     assert "apt-get -o Acquire::Retries=3 update" in cast(str, program["setup"])
     assert "apt-get -o Acquire::Retries=3 install" in cast(str, program["setup"])
+    assert "mini-swe-agent==2.2.8" in cast(str, program["setup"])
+    assert "sha256sum -c -" not in cast(str, program["setup"])
     assert "/mini-swe-agent/prompt.txt" in cast(dict[str, object], program["files"])
     assert "/mini-swe-agent/system.txt" in cast(dict[str, object], program["files"])
     assert "mini_swe_agent_log" in cast(dict[str, object], program["artifacts"])
+
+
+def test_mini_swe_agent_latest_package_omits_sha256_check():
+    harness = MiniSWEAgent(
+        config=MiniSWEAgentConfig(
+            program=MiniSWEAgentProgramConfig(package="mini-swe-agent@latest")
+        )
+    )
+    program = cast(dict[str, Any], harness.config.program.data())
+    setup = cast(str, program["setup"])
+
+    assert (
+        "vf_python_install --target /opt/mini-swe-agent/prefix/site-packages mini-swe-agent"
+        in setup
+    )
+    assert "sha256sum -c -" not in setup
+
+
+def test_mini_swe_agent_latest_package_honors_supplied_hash():
+    harness = MiniSWEAgent(
+        config=MiniSWEAgentConfig(
+            program=MiniSWEAgentProgramConfig(
+                package="mini-swe-agent@latest",
+                package_sha256="abc123",
+            )
+        )
+    )
+    program = cast(dict[str, Any], harness.config.program.data())
+    setup = cast(str, program["setup"])
+
+    assert "pip download" in setup
+    assert '--dest "$MINI_SWE_AGENT_WHEEL_DIR" mini-swe-agent' in setup
+    assert 'echo "abc123  $MINI_SWE_AGENT_WHEEL" | sha256sum -c -' in setup
+
+
+def test_mini_swe_agent_pinned_package_without_hash_uses_pip_requirement():
+    harness = MiniSWEAgent(
+        config=MiniSWEAgentConfig(
+            program=MiniSWEAgentProgramConfig(package="mini-swe-agent@2.2.7")
+        )
+    )
+    program = cast(dict[str, Any], harness.config.program.data())
+    setup = cast(str, program["setup"])
+
+    assert "mini-swe-agent==2.2.7" in setup
+    assert "sha256sum -c -" not in setup
 
 
 def test_mini_swe_agent_composes_with_harbor_taskset(

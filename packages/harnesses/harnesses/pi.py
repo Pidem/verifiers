@@ -5,7 +5,9 @@ from pathlib import PurePosixPath
 import verifiers as vf
 from verifiers.v1.utils.mcp_proxy_utils import proxy_command
 
-PI_DEFAULT_PACKAGE = "@earendil-works/pi-coding-agent"
+from .utils.install_specs import split_versioned_agent_spec
+
+PI_DEFAULT_PACKAGE = "@earendil-works/pi-coding-agent@latest"
 PI_DEFAULT_WORKDIR = "/app"
 PI_DEFAULT_INSTRUCTION_PATH = "/pi/instruction.txt"
 PI_DEFAULT_SYSTEM_PROMPT_PATH = "/pi/system.txt"
@@ -23,6 +25,10 @@ class PiProgramConfig(vf.ProgramConfig):
     sandbox: vf.SandboxConfig | None = vf.SandboxConfig()
 
     def resolve(self) -> vf.ProgramConfig:
+        package_name, package_version = split_versioned_agent_spec(self.package)
+        package = package_name
+        if package_version is not None:
+            package = f"{package_name}@{package_version}"
         files: dict[str, vf.ProgramValue] = {
             self.instruction_path: {"fn": "verifiers.v1.utils.prompt_utils:task_text"},
             self.system_prompt_path: {
@@ -82,7 +88,7 @@ apt-get -o Acquire::Retries=3 update -qq && apt-get -o Acquire::Retries=3 instal
 npm install -g --ignore-scripts n
 n 22.19.0
 hash -r
-npm install -g --ignore-scripts {shlex.quote(self.package)}
+npm install -g --ignore-scripts {shlex.quote(package)}
 """
         artifacts = vf.ArtifactsConfig.model_validate(
             {
