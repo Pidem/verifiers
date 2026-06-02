@@ -17,10 +17,21 @@ class SandboxConfig(Config):
     memory_gb: float = 2.0
     disk_size_gb: float = 5.0
     gpu_count: int = 0
+    gpu_type: str | None = None
+    vm: bool | None = None
     network_access: bool = True
     timeout_minutes: int = 60
+    create_timeout: int | None = None
+    wait_timeout: int | None = None
+    environment_vars: dict[str, str] = {}
+    secrets: dict[str, str] = {}
+    team_id: str | None = None
+    region: str | None = None
+    registry_credentials_id: str | None = None
+    guaranteed: bool = False
     workdir: str | None = None
     command_timeout: int | None = None
+    poll_interval: int = 3
     packages: list[str] = []
     install_timeout: int = 300
     setup_commands: list[str] = []
@@ -34,6 +45,15 @@ class SandboxConfig(Config):
     def validate_string_list(cls, value: object) -> object:
         if isinstance(value, str):
             return [value]
+        return value
+
+    @field_validator("environment_vars", "secrets", mode="before")
+    @classmethod
+    def validate_string_mapping(cls, value: object) -> object:
+        if value is None:
+            return {}
+        if isinstance(value, dict):
+            return {str(key): str(item) for key, item in value.items()}
         return value
 
     def data(self, *, fill_defaults: bool = True) -> ConfigData:

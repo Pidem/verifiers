@@ -113,6 +113,10 @@ class HarnessConfig(LifecycleConfig):
     objects: ObjectsConfig = ObjectsConfig()
     artifacts: ArtifactsConfig = ArtifactsConfig()
     max_turns: int = -1
+    sandbox_create_concurrency: int = Field(default=128, ge=1)
+    sandbox_create_rate_per_second: float | None = Field(default=None, gt=0)
+    sandbox_delete_concurrency: int = Field(default=128, ge=1)
+    sandbox_delete_rate_per_second: float | None = Field(default=None, gt=0)
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: object) -> None:
